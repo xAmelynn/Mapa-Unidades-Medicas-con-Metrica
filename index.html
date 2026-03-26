@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/MarkerCluster.css">
+        <link rel="stylesheet" href="css/MarkerCluster.Default.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+    #filter-panel {
+        position: fixed;
+        top: 10px;
+        left: 50px;
+        z-index: 1000;
+        background: #ffffff;
+        padding: 12px;
+        border-radius: 10px;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+        min-width: 280px;
+        max-width: 320px;
+        font-family: Arial, sans-serif;
+        font-size: 13px;
+        transition: all 0.25s ease;
+    }
+
+    #filter-panel.collapsed {
+        min-width: 180px;
+        max-width: 180px;
+        padding-bottom: 10px;
+    }
+
+    #filter-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 15px;
+        font-weight: bold;
+        margin-bottom: 8px;
+    }
+
+    #filter-panel.collapsed #filter-header {
+        margin-bottom: 0;
+    }
+
+    #filter-panel .filter-group {
+        margin-bottom: 8px;
+    }
+
+    #filter-panel label {
+        display: block;
+        margin-bottom: 4px;
+        font-weight: bold;
+    }
+
+    #filter-panel select,
+    #filter-panel button {
+        width: 100%;
+        padding: 7px 8px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        box-sizing: border-box;
+        font-size: 13px;
+    }
+
+    #filter-panel button {
+        cursor: pointer;
+        font-weight: bold;
+        margin-top: 6px;
+    }
+
+    #toggleFilters {
+        width: 32px !important;
+        height: 32px;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: 1px solid #bbb;
+        background: #f5f5f5;
+        border-radius: 6px;
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    #toggleFilters:hover {
+        background: #e9e9e9;
+    }
+
+    #filter-content {
+        display: block;
+    }
+
+    #filter-content.hidden {
+        display: none;
+    }
+
+    #filter-panel .info {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #444;
+    }
+
+    @media (max-width: 768px) {
+        #filter-panel {
+            left: 10px;
+            right: 10px;
+            min-width: auto;
+            max-width: none;
+        }
+
+        #filter-panel.collapsed {
+            left: 10px;
+            right: auto;
+            min-width: 180px;
+            max-width: 180px;
+        }
+    }
+</style>
+        <title>Mapa de Unidades Medicas</title>
+    </head>
+    <body>
+<div id="filter-panel">
+    <div id="filter-header">
+        <span>Filtros</span>
+        <button id="toggleFilters" type="button">−</button>
+    </div>
+
+    <div id="filter-content">
+        <div class="filter-group">
+            <label for="filterEstado">Estado</label>
+            <select id="filterEstado">
+                <option value="">Todos</option>
+            </select>
+        </div>
+
+        <div class="filter-group">
+            <label for="filterMunicipio">Municipio</label>
+            <select id="filterMunicipio">
+                <option value="">Todos</option>
+            </select>
+        </div>
+
+        <div class="filter-group">
+            <label for="filterNivel">Nivel de Atención</label>
+            <select id="filterNivel">
+                <option value="">Todos</option>
+            </select>
+        </div>
+
+        <div class="filter-group">
+            <label for="filterTipo">Tipo de Establecimiento</label>
+            <select id="filterTipo">
+                <option value="">Todos</option>
+            </select>
+        </div>
+
+        <div class="filter-group">
+            <label for="filterInsAdm">Nombre de la Ins Adm</label>
+            <select id="filterInsAdm">
+                <option value="">Todos</option>
+            </select>
+        </div>
+
+        <button id="btnClearFilters" type="button">Limpiar filtros</button>
+
+        <div class="info">
+            Registros visibles: <span id="featureCount">0</span>
+        </div>
+    </div>
+</div>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/leaflet.markercluster.js"></script>
+        <script src="data/combinado_1.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[12.828883551092424,-114.87954477680131],[32.84808946560003,-79.53419707496965]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_GoogleRoad_0');
+        map.getPane('pane_GoogleRoad_0').style.zIndex = 400;
+        var layer_GoogleRoad_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleRoad_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.google.at/permissions/geoguidelines/attr-guide.html">Map data ©2015 Google</a>',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_GoogleRoad_0;
+        map.addLayer(layer_GoogleRoad_0);
+        function pop_combinado_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">CLUES</th>\
+                        <td>' + (feature.properties['CLUES'] !== null ? autolinker.link(String(feature.properties['CLUES']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">NOMBRE DE LA INSTITUCION</th>\
+                        <td>' + (feature.properties['NOMBRE DE LA INSTITUCION'] !== null ? autolinker.link(String(feature.properties['NOMBRE DE LA INSTITUCION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">ENTIDAD</th>\
+                        <td>' + (feature.properties['ENTIDAD'] !== null ? autolinker.link(String(feature.properties['ENTIDAD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">MUNICIPIO</th>\
+                        <td>' + (feature.properties['MUNICIPIO'] !== null ? autolinker.link(String(feature.properties['MUNICIPIO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">LOCALIDAD</th>\
+                        <td>' + (feature.properties['LOCALIDAD'] !== null ? autolinker.link(String(feature.properties['LOCALIDAD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">JURISDICCION</th>\
+                        <td>' + (feature.properties['JURISDICCION'] !== null ? autolinker.link(String(feature.properties['JURISDICCION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">NOMBRE TIPO ESTABLECIMIENTO</th>\
+                        <td>' + (feature.properties['NOMBRE TIPO ESTABLECIMIENTO'] !== null ? autolinker.link(String(feature.properties['NOMBRE TIPO ESTABLECIMIENTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">NOMBRE DE TIPOLOGIA</th>\
+                        <td>' + (feature.properties['NOMBRE DE TIPOLOGIA'] !== null ? autolinker.link(String(feature.properties['NOMBRE DE TIPOLOGIA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">NOMBRE DE SUBTIPOLOGIA</th>\
+                        <td>' + (feature.properties['NOMBRE DE SUBTIPOLOGIA'] !== null ? autolinker.link(String(feature.properties['NOMBRE DE SUBTIPOLOGIA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">NOMBRE DE LA UNIDAD</th>\
+                        <td>' + (feature.properties['NOMBRE DE LA UNIDAD'] !== null ? autolinker.link(String(feature.properties['NOMBRE DE LA UNIDAD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">TIPO DE VIALIDAD</th>\
+                        <td>' + (feature.properties['TIPO DE VIALIDAD'] !== null ? autolinker.link(String(feature.properties['TIPO DE VIALIDAD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">VIALIDAD</th>\
+                        <td>' + (feature.properties['VIALIDAD'] !== null ? autolinker.link(String(feature.properties['VIALIDAD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">NUMERO EXTERIOR</th>\
+                        <td>' + (feature.properties['NUMERO EXTERIOR'] !== null ? autolinker.link(String(feature.properties['NUMERO EXTERIOR']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">NUMERO INTERIOR</th>\
+                        <td>' + (feature.properties['NUMERO INTERIOR'] !== null ? autolinker.link(String(feature.properties['NUMERO INTERIOR']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">TIPO DE ASENTAMIENTO</th>\
+                        <td>' + (feature.properties['TIPO DE ASENTAMIENTO'] !== null ? autolinker.link(String(feature.properties['TIPO DE ASENTAMIENTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">ASENTAMIENTO</th>\
+                        <td>' + (feature.properties['ASENTAMIENTO'] !== null ? autolinker.link(String(feature.properties['ASENTAMIENTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">CODIGO POSTAL</th>\
+                        <td>' + (feature.properties['CODIGO POSTAL'] !== null ? autolinker.link(String(feature.properties['CODIGO POSTAL']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">ESTATUS DE OPERACION</th>\
+                        <td>' + (feature.properties['ESTATUS DE OPERACION'] !== null ? autolinker.link(String(feature.properties['ESTATUS DE OPERACION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">TELEFONO 1 DEL ESTABLECIMIENTO</th>\
+                        <td>' + (feature.properties['TELEFONO 1 DEL ESTABLECIMIENTO'] !== null ? autolinker.link(String(feature.properties['TELEFONO 1 DEL ESTABLECIMIENTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">EXTENSION TELEFONICA 1 DEL ESTABLECIMIENTO</th>\
+                        <td>' + (feature.properties['EXTENSION TELEFONICA 1 DEL ESTABLECIMIENTO'] !== null ? autolinker.link(String(feature.properties['EXTENSION TELEFONICA 1 DEL ESTABLECIMIENTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">TELEFONO 2 DEL ESTABLECIMIENTO</th>\
+                        <td>' + (feature.properties['TELEFONO 2 DEL ESTABLECIMIENTO'] !== null ? autolinker.link(String(feature.properties['TELEFONO 2 DEL ESTABLECIMIENTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">EXTENSION TELEFONICA 2 DEL ESTABLECIMIENTO</th>\
+                        <td>' + (feature.properties['EXTENSION TELEFONICA 2 DEL ESTABLECIMIENTO'] !== null ? autolinker.link(String(feature.properties['EXTENSION TELEFONICA 2 DEL ESTABLECIMIENTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">FECHA DE CONSTRUCCION</th>\
+                        <td>' + (feature.properties['FECHA DE CONSTRUCCION'] !== null ? autolinker.link(String(feature.properties['FECHA DE CONSTRUCCION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">FECHA DE INICIO DE OPERACION</th>\
+                        <td>' + (feature.properties['FECHA DE INICIO DE OPERACION'] !== null ? autolinker.link(String(feature.properties['FECHA DE INICIO DE OPERACION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">CLAVE DE LA INS ADM</th>\
+                        <td>' + (feature.properties['CLAVE DE LA INS ADM'] !== null ? autolinker.link(String(feature.properties['CLAVE DE LA INS ADM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">NOMBRE DE LA INS ADM</th>\
+                        <td>' + (feature.properties['NOMBRE DE LA INS ADM'] !== null ? autolinker.link(String(feature.properties['NOMBRE DE LA INS ADM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">NIVEL ATENCION</th>\
+                        <td>' + (feature.properties['NIVEL ATENCION'] !== null ? autolinker.link(String(feature.properties['NIVEL ATENCION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">PROPIEDAD DEL INMUEBLE</th>\
+                        <td>' + (feature.properties['PROPIEDAD DEL INMUEBLE'] !== null ? autolinker.link(String(feature.properties['PROPIEDAD DEL INMUEBLE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">LATITUD</th>\
+                        <td>' + (feature.properties['LATITUD'] !== null ? autolinker.link(String(feature.properties['LATITUD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">LONGITUD</th>\
+                        <td>' + (feature.properties['LONGITUD'] !== null ? autolinker.link(String(feature.properties['LONGITUD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">ULTIMO MOVIMIENTO</th>\
+                        <td>' + (feature.properties['ULTIMO MOVIMIENTO'] !== null ? autolinker.link(String(feature.properties['ULTIMO MOVIMIENTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">FECHA ULTIMO MOVIMIENTO</th>\
+                        <td>' + (feature.properties['FECHA ULTIMO MOVIMIENTO'] !== null ? autolinker.link(String(feature.properties['FECHA ULTIMO MOVIMIENTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_combinado_1_0(feature) {
+            switch(String(feature.properties['NOMBRE DE LA INS ADM'])) {
+                case 'INSTITUTO DE SEGURIDAD Y SERVICIOS SOCIALES DE LOS TRABAJADORES DEL ESTADO':
+                    return {
+                pane: 'pane_combinado_1',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/ISSSTE.svg',
+            iconSize: [45.599999999999994, 45.599999999999994]
+        }),
+                interactive: true,
+            }
+                    break;
+                case 'INSTITUTO MEXICANO DEL SEGURO SOCIAL':
+                    return {
+                pane: 'pane_combinado_1',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/IMSS.svg',
+            iconSize: [45.599999999999994, 45.599999999999994]
+        }),
+                interactive: true,
+            }
+                    break;
+                case 'PETROLEOS MEXICANOS':
+                    return {
+                pane: 'pane_combinado_1',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/PEMEX.svg',
+            iconSize: [45.599999999999994, 45.599999999999994]
+        }),
+                interactive: true,
+            }
+                    break;
+                case 'SECRETARIA DE LA DEFENSA NACIONAL':
+                    return {
+                pane: 'pane_combinado_1',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/SEDENA.svg',
+            iconSize: [45.599999999999994, 45.599999999999994]
+        }),
+                interactive: true,
+            }
+                    break;
+                case 'SECRETARIA DE MARINA':
+                    return {
+                pane: 'pane_combinado_1',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/SEMAR.svg',
+            iconSize: [45.599999999999994, 45.599999999999994]
+        }),
+                interactive: true,
+            }
+                    break;
+                case 'SERVICIOS DE SALUD IMSS BIENESTAR ':
+                    return {
+                pane: 'pane_combinado_1',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/BIENESTAR.svg',
+            iconSize: [45.599999999999994, 45.599999999999994]
+        }),
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_combinado_1');
+        map.getPane('pane_combinado_1').style.zIndex = 401;
+        map.getPane('pane_combinado_1').style['mix-blend-mode'] = 'normal';
+        var layer_combinado_1 = new L.geoJson(json_combinado_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_combinado_1',
+            layerName: 'layer_combinado_1',
+            pane: 'pane_combinado_1',
+            onEachFeature: pop_combinado_1,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_combinado_1_0(feature));
+            },
+        });
+        var cluster_combinado_1 = new L.MarkerClusterGroup({showCoverageOnHover: false,
+            spiderfyDistanceMultiplier: 2});
+        cluster_combinado_1.addLayer(layer_combinado_1);
+
+        bounds_group.addLayer(layer_combinado_1);
+        cluster_combinado_1.addTo(map);
+        var overlaysTree = [
+            {label: 'combinado<br /><table><tr><td style="text-align: center;"><img src="legend/combinado_1_INSTITUTODESEGURIDADYSERVICIOSSOCIALESDELOSTRABAJADORESDELESTADO0.png" /></td><td>INSTITUTO DE SEGURIDAD Y SERVICIOS SOCIALES DE LOS TRABAJADORES DEL ESTADO</td></tr><tr><td style="text-align: center;"><img src="legend/combinado_1_INSTITUTOMEXICANODELSEGUROSOCIAL1.png" /></td><td>INSTITUTO MEXICANO DEL SEGURO SOCIAL</td></tr><tr><td style="text-align: center;"><img src="legend/combinado_1_PETROLEOSMEXICANOS2.png" /></td><td>PETROLEOS MEXICANOS</td></tr><tr><td style="text-align: center;"><img src="legend/combinado_1_SECRETARIADELADEFENSANACIONAL3.png" /></td><td>SECRETARIA DE LA DEFENSA NACIONAL</td></tr><tr><td style="text-align: center;"><img src="legend/combinado_1_SECRETARIADEMARINA4.png" /></td><td>SECRETARIA DE MARINA</td></tr><tr><td style="text-align: center;"><img src="legend/combinado_1_SERVICIOSDESALUDIMSSBIENESTAR5.png" /></td><td>SERVICIOS DE SALUD IMSS BIENESTAR </td></tr></table>', layer: cluster_combinado_1},
+            {label: "Google Road", layer: layer_GoogleRoad_0, radioGroup: 'bm' },]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+// =========================
+// DATOS ORIGINALES
+// =========================
+var datosOriginales = json_combinado_1;
+
+// =========================
+// CAMPOS
+// =========================
+var FIELD_ESTADO = 'ENTIDAD';
+var FIELD_MUNICIPIO = 'MUNICIPIO';
+var FIELD_NIVEL = 'NIVEL ATENCION';
+var FIELD_TIPO = 'NOMBRE TIPO ESTABLECIMIENTO';
+var FIELD_INSADM = 'NOMBRE DE LA INS ADM';
+
+// =========================
+// ELEMENTOS HTML
+// =========================
+var selectEstado = document.getElementById('filterEstado');
+var selectMunicipio = document.getElementById('filterMunicipio');
+var selectNivel = document.getElementById('filterNivel');
+var selectTipo = document.getElementById('filterTipo');
+var selectInsAdm = document.getElementById('filterInsAdm');
+var featureCount = document.getElementById('featureCount');
+var btnClearFilters = document.getElementById('btnClearFilters');
+
+// =========================
+// FUNCIONES
+// =========================
+function normalizar(valor){
+    return valor ? String(valor).trim() : '';
+}
+
+function obtenerValores(features, campo, filtros){
+    var valores = [];
+
+    features.forEach(f => {
+        var props = f.properties || {};
+        var cumple = true;
+
+        if(filtros){
+            Object.keys(filtros).forEach(k=>{
+                if(filtros[k] && normalizar(props[k]) !== filtros[k]){
+                    cumple = false;
+                }
+            });
+        }
+
+        if(!cumple) return;
+
+        var val = normalizar(props[campo]);
+        if(val && !valores.includes(val)){
+            valores.push(val);
+        }
+    });
+
+    return valores.sort((a,b)=>a.localeCompare(b));
+}
+
+function llenarSelect(select, valores){
+    var actual = select.value;
+    select.innerHTML = '<option value="">Todos</option>';
+
+    valores.forEach(v=>{
+        var opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = v;
+        select.appendChild(opt);
+    });
+
+    select.value = valores.includes(actual) ? actual : '';
+}
+
+function obtenerFiltros(){
+    return {
+        [FIELD_ESTADO]: selectEstado.value,
+        [FIELD_MUNICIPIO]: selectMunicipio.value,
+        [FIELD_NIVEL]: selectNivel.value,
+        [FIELD_TIPO]: selectTipo.value,
+        [FIELD_INSADM]: selectInsAdm.value
+    };
+}
+
+function filtrarDatos(){
+    var filtros = obtenerFiltros();
+
+    return datosOriginales.features.filter(f=>{
+        var p = f.properties;
+
+        return (!filtros[FIELD_ESTADO] || normalizar(p[FIELD_ESTADO])===filtros[FIELD_ESTADO]) &&
+               (!filtros[FIELD_MUNICIPIO] || normalizar(p[FIELD_MUNICIPIO])===filtros[FIELD_MUNICIPIO]) &&
+               (!filtros[FIELD_NIVEL] || normalizar(p[FIELD_NIVEL])===filtros[FIELD_NIVEL]) &&
+               (!filtros[FIELD_TIPO] || normalizar(p[FIELD_TIPO])===filtros[FIELD_TIPO]) &&
+               (!filtros[FIELD_INSADM] || normalizar(p[FIELD_INSADM])===filtros[FIELD_INSADM]);
+    });
+}
+
+// 🔥 IMPORTANTE: reutiliza tu style (respeta iconos)
+function crearCapa(features){
+    return new L.geoJson({
+        type:"FeatureCollection",
+        features: features
+    },{
+        pane:'pane_combinado_1',
+        onEachFeature: pop_combinado_1,
+        pointToLayer: function(feature, latlng){
+            return L.marker(latlng, style_combinado_1_0(feature));
+        }
+    });
+}
+
+function actualizarSelects(){
+    var f = obtenerFiltros();
+
+    llenarSelect(selectEstado,
+        obtenerValores(datosOriginales.features, FIELD_ESTADO, {})
+    );
+
+    llenarSelect(selectMunicipio,
+        obtenerValores(datosOriginales.features, FIELD_MUNICIPIO, {
+            [FIELD_ESTADO]: f[FIELD_ESTADO]
+        })
+    );
+
+    llenarSelect(selectNivel,
+        obtenerValores(datosOriginales.features, FIELD_NIVEL, {
+            [FIELD_ESTADO]: f[FIELD_ESTADO],
+            [FIELD_MUNICIPIO]: f[FIELD_MUNICIPIO]
+        })
+    );
+
+    llenarSelect(selectTipo,
+        obtenerValores(datosOriginales.features, FIELD_TIPO, {
+            [FIELD_ESTADO]: f[FIELD_ESTADO],
+            [FIELD_MUNICIPIO]: f[FIELD_MUNICIPIO],
+            [FIELD_NIVEL]: f[FIELD_NIVEL]
+        })
+    );
+
+    llenarSelect(selectInsAdm,
+        obtenerValores(datosOriginales.features, FIELD_INSADM, {
+            [FIELD_ESTADO]: f[FIELD_ESTADO],
+            [FIELD_MUNICIPIO]: f[FIELD_MUNICIPIO],
+            [FIELD_NIVEL]: f[FIELD_NIVEL],
+            [FIELD_TIPO]: f[FIELD_TIPO]
+        })
+    );
+}
+
+function aplicarFiltros(){
+    actualizarSelects();
+
+    var filtrados = filtrarDatos();
+
+    cluster_combinado_1.clearLayers();
+
+    var nueva = crearCapa(filtrados);
+    cluster_combinado_1.addLayer(nueva);
+
+    featureCount.textContent = filtrados.length;
+
+    if(filtrados.length){
+        map.fitBounds(nueva.getBounds(), {padding:[20,20]});
+    }
+}
+
+function limpiarFiltros(){
+    selectEstado.value='';
+    selectMunicipio.value='';
+    selectNivel.value='';
+    selectTipo.value='';
+    selectInsAdm.value='';
+
+    actualizarSelects();
+
+    cluster_combinado_1.clearLayers();
+
+    var nueva = crearCapa(datosOriginales.features);
+    cluster_combinado_1.addLayer(nueva);
+
+    featureCount.textContent = datosOriginales.features.length;
+}
+
+// =========================
+// EVENTOS
+// =========================
+selectEstado.onchange = aplicarFiltros;
+selectMunicipio.onchange = aplicarFiltros;
+selectNivel.onchange = aplicarFiltros;
+selectTipo.onchange = aplicarFiltros;
+selectInsAdm.onchange = aplicarFiltros;
+btnClearFilters.onclick = limpiarFiltros;
+
+// =========================
+// INICIALIZACIÓN
+// =========================
+actualizarSelects();
+featureCount.textContent = datosOriginales.features.length;
+// =========================
+// PANEL COLAPSABLE
+// =========================
+var toggleBtn = document.getElementById('toggleFilters');
+var panel = document.getElementById('filter-panel');
+var content = document.getElementById('filter-content');
+
+toggleBtn.onclick = function(){
+    if(content.classList.contains('hidden')){
+        content.classList.remove('hidden');
+        panel.classList.remove('collapsed');
+        toggleBtn.textContent='−';
+    }else{
+        content.classList.add('hidden');
+        panel.classList.add('collapsed');
+        toggleBtn.textContent='+';
+    }
+};
+        setBounds();
+        </script>        
+    </body>
+</html>
